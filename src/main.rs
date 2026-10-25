@@ -42,6 +42,24 @@ async fn run() {
 
     // GPUに伝える命令を用意
     let (pipeline, bind_group) = create_pipeline(&device, &x_buf, &y_buf, &e_buf);
+
+    // 命令をEncoderに詰め込む
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("encoder"),
+    });
+    {
+        let mut compute_pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("compute_pass"),
+            timestamp_writes: None,
+        });
+        compute_pass.set_pipeline(&pipeline);
+        compute_pass.set_bind_group(0, &bind_group, &[]);
+
+        compute_pass.dispatch_workgroups((x.len() as u32).div_ceil(64), 1, 1);
+    }
+
+    // Queueにencoderを送り込む
+    queue.submit(Some(encoder.finish()));
 }
 
 async fn create_device() -> (wgpu::Device, wgpu::Queue) {
