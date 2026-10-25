@@ -57,9 +57,24 @@ async fn run() {
 
         compute_pass.dispatch_workgroups((x.len() as u32).div_ceil(64), 1, 1);
     }
+    encoder.copy_buffer_to_buffer(
+        &y_buf,
+        0,
+        &result_buf,
+        0,
+        (x.len() * SIZE_BYTES) as u64,
+    );
 
     // Queueにencoderを送り込む
     queue.submit(Some(encoder.finish()));
+
+    // 結果をCPU上のメモリに書き出し
+    result_buf.map_async(wgpu::MapMode::Read, .., |r| r.unwrap());
+    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+
+    // 結果を画面に表示
+    let result: Vec<f32> = bytemuck::cast_slice(&result_buf.get_mapped_range(..).unwrap()).to_vec();
+    println!("{:?}", result);
 }
 
 async fn create_device() -> (wgpu::Device, wgpu::Queue) {
